@@ -41,7 +41,7 @@
     { name: '練習試合', win: 0.30, lose: 0.12 },
     { name: '監督の呼び出し', win: 0.20, lose: 0.03 },
   ];
-  const FAKE = { ball: 0.4, flag: 0.4, none: 0.012 };       // 外れるイベントが起きる確率
+  const EVENT_RATE = 0.3;   // 当たっていないゲームで小イベント（失敗）が起きる確率。当たりと合わせて通常時の約3割で発生
 
   // 都大会予選: 5Gのうち何か役が揃った回数（0, 1, 2, 3回以上）で決勝へ進む確率が決まる
   const QUAL_GAMES = 5;
@@ -54,7 +54,7 @@
     4: { reg: 191, match: 0.768 },
     5: { reg: 183, match: 0.776 },
     6: { reg: 172, match: 0.786 },
-    // デバッグ用: 通常時の2回に1回、当たりのイベントへ。試合は5Gで毎ゲーム得点、PKの相手は必ず外す
+    // デバッグ用: 通常時の2回に1回、当たりのイベントへ。試合は5Gで得点しやすく失点なし、PKの相手は必ず外す
     D: { debug: true, entry: 0.5, matchGames: 5 },
   };
 
@@ -247,7 +247,7 @@
     if (st.mode === 'normal') {
       const entry = SETTINGS[setting].entry || (ENTRY[flag.type] || 0) * entryScale(setting);
       if (entry && rng() < entry) st.event = pickEvent(true, rng);
-      else if (!SETTINGS[setting].debug && rng() < (FAKE[flag.type] || 0)) st.event = pickEvent(false, rng);
+      else if (!SETTINGS[setting].debug && rng() < EVENT_RATE) st.event = pickEvent(false, rng);
     }
     if (st.mode === 'reg' || st.mode === 'big') st.left--;
     return { flag, cost };
