@@ -387,7 +387,7 @@
     openModal(`<h2>設定を選ぶ</h2>
       <p>数字が大きいほど当たりやすくなります。変更するとデータ表示はリセットされます（メダルはそのまま）。</p>
       <div class="grid">${[1, 2, 3, 4, 5, 6, 'D'].map(n => `<button data-set="${n}" class="${n === save.setting ? 'sel' : ''}">${settingName(n)}</button>`).join('')}</div>
-      <p>デバッグ: 通常時の2回に1回、当たりのイベントが始まり、予選は必ず突破します。試合は5Gで毎ゲーム得点し、PKの相手は必ず外します。</p>`);
+      <p>デバッグ: 通常時の2回に1回、当たりのイベントが始まり、予選は必ず突破します。試合は5Gで得点しやすく（1Gで約40%）失点せず、PKの相手は必ず外します。</p>`);
     $('modalBody').querySelectorAll('[data-set]').forEach(b => (b.onclick = () => {
       const n = b.dataset.set === 'D' ? 'D' : Number(b.dataset.set);
       if (n !== save.setting) {
