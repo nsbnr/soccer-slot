@@ -249,19 +249,18 @@
   }
 
   // レバーを引いたときの処理
-  // busy: 小イベントのアニメがまだ流れている。成功の結果は流れ終わってから反映する
-  function lever(st, setting, rng, busy = false) {
-    if (!busy) applyPending(st, setting);
+  function lever(st, setting, rng) {
+    applyPending(st, setting); // 前のゲームで成功した小イベントがあれば、ここから予選
     const flag = drawFlag(st, rng);
     const cost = st.replay ? 0 : BET;
     st.replay = false;
     if (st.mode === 'at' || st.mode === 'qual') st.game++;
     // 通常時はレバーの時点でイベントと当落を抽選する
     st.event = null;
-    if (st.mode === 'normal' && !st.pending) {
+    if (st.mode === 'normal') {
       const entry = SETTINGS[setting].entry || (ENTRY[flag.type] || 0) * entryScale(setting);
       if (entry && rng() < entry) st.event = pickEvent(true, rng);
-      else if (!busy && !SETTINGS[setting].debug && rng() < EVENT_RATE) st.event = pickEvent(false, rng);
+      else if (!SETTINGS[setting].debug && rng() < EVENT_RATE) st.event = pickEvent(false, rng);
     }
     if (st.mode === 'reg' || st.mode === 'big') st.left--;
     return { flag, cost };

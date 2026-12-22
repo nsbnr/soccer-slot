@@ -117,9 +117,23 @@
 
   const settingName = n => (n === 'D' ? 'デバッグ' : `設定 ${n}`);
 
+  /* ---- CREDIT の表示: 獲得は1枚ずつ増やす（払い出し音と同じ間隔） ---- */
+  let shown = null, countTimer = null;
+  function showMedals() {
+    const diff = save.medals - shown;
+    // 減るとき（ベット・リセット）と、補充のような大きな増加はすぐ反映
+    if (shown === null || diff <= 0 || diff > 100) { clearInterval(countTimer); countTimer = null; shown = save.medals; }
+    else if (!countTimer) countTimer = setInterval(() => {
+      if (shown < save.medals) shown++;
+      if (shown >= save.medals) { clearInterval(countTimer); countTimer = null; shown = save.medals; }
+      $('medals').textContent = shown;
+    }, 65);
+    $('medals').textContent = shown;
+  }
+
   function refresh() {
     const st = save.st, d = save.data;
-    $('medals').textContent = save.medals;
+    showMedals();
     $('total').textContent = d.total;
     $('regCount').textContent = d.reg;
     $('bigCount').textContent = d.big;
@@ -177,19 +191,27 @@
   /* ---- 1ゲームの流れ ---- */
   const HINT = { ball: '左リールにボールを狙え！', flag: 'コーナー旗を狙え！', ace: 'エース「10」を狙え！！' };
 
-  /* ---- 小イベントのアニメ中もレバーは引ける ---- */
-  let event_ = null; // 流れているアニメ { id, pulled, timers }
+  /* ---- 小イベントは1ゲームで完結。アニメ中にレバーを引くとスキップする ---- */
+  let event_ = null; // 流れているアニメ { id, win, startedAt, timers }
   function startEvent(id, win) {
     if (event_) event_.timers.forEach(clearTimeout);
-    event_ = { id, pulled: false, timers: [
+    event_ = { id, win, startedAt: performance.now(), timers: [
       setTimeout(() => Sound.play(win ? 'confirm' : 'lose'), EVENT_RESULT_MS),
       setTimeout(endEvent, EVENT_MS),
     ] };
   }
   function endEvent() {
-    const done = event_; event_ = null;
+    event_ = null;
     if (!spin && S.applyPending(save.st, save.setting)) { persist(); hud(); restScene(); refresh(); }
-    else if (done && done.pulled && !save.st.pending) { if (!spin) hud(); restScene(); } // 途中で引いていたら練習の画面に戻す
+  }
+  // アニメを打ち切る。返り値は結果（流れていなければ null）
+  function skipEvent() {
+    if (!event_) return null;
+    const { win, startedAt, timers } = event_;
+    timers.forEach(clearTimeout);
+    event_ = null;
+    if (performance.now() - startedAt < EVENT_RESULT_MS) Sound.play(win ? 'confirm' : 'lose');
+    return win ? '成功！ 都大会予選へ' : 'まだまだ…';
   }
   const eventHud = () => (event_ ? { mode: 'event', title: S.EVENTS[event_.id].name } : {});
 
@@ -200,14 +222,15 @@
     if (!save.st.replay && save.medals < S.BET) {
       save.medals += START_MEDALS; persist(); refresh(); message('メダルを補充しました'); return;
     }
+    const skipped = skipEvent();
     const before = save.st.mode;
     const st = JSON.parse(JSON.stringify(save.st)); // 途中で閉じたらレバー前に戻る
-    const { flag, cost } = S.lever(st, save.setting, Math.random, !!event_);
+    const { flag, cost } = S.lever(st, save.setting, Math.random);
     const committed = save.st;
     save.st = st;
     save.medals -= cost;
     spin = { score: (committed.score || [0, 0]).slice(), flag, cost, committed, stopped: [null, null, null], pushed: [], ready: false, before, startedAt: performance.now() };
-    message('');
+    message(skipped || '');
     Sound.play('lever');
     Sound.bgm(st.mode === 'at' || inBonus(st.mode) ? st.mode : null);
 
@@ -216,7 +239,6 @@
     const extra = spin.order ? { order: spin.order, done: spin.pushed } : {};
     if (HINT[flag.type] && !flag.auto) extra.banner = HINT[flag.type];
     if (st.event) startEvent(st.event.id, st.event.win);
-    else if (event_) event_.pulled = true;
     hud(Object.assign(extra, eventHud()));
     stageLever(st, flag);
     if (spin.order) spin.order.forEach((reel, i) => (stopButtons[reel].querySelector('i').textContent = i + 1));
@@ -239,7 +261,6 @@
       Sound.play('whistle');
       return;
     }
-    if (event_) return; // アニメの途中は画面を切り替えない
     if (flag.type === 'ace') { LCD.show('cutin', { title: 'エース登場！', sub: st.mode === 'at' ? '1点確定だ！' : '大チャンス！' }); Sound.play('rare'); return; }
     if (flag.type === 'flag') { LCD.show('cutin', { title: 'セットプレー！', sub: 'チャンス！' }); Sound.play('rare'); return; }
     if (st.mode === 'normal') {
@@ -297,8 +318,9 @@
     persist();
 
     if (res.replay) { message('リプレイ'); Sound.play('replay'); }
-    else if (res.pay) { message(`${res.pay}枚 獲得`); Sound.play(res.pay >= 9 ? 'bell' : 'pay'); }
+    else if (res.pay) { message(`${res.pay}枚 獲得`); Sound.play(res.pay >= 9 ? 'bell' : 'pay', res.pay); }
     else if (HINT[game.flag.type] && !res.win) message('取りこぼし…');
+    if (!res.replay && !res.pay && !res.win && playedMode !== 'pk') Sound.play('miss'); // 何も揃わなかった
 
     let wait = 120;
     // 結果発表を見せてから、次の状態の表示に切り替える
