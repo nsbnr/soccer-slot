@@ -177,6 +177,22 @@
   /* ---- 1ゲームの流れ ---- */
   const HINT = { ball: '左リールにボールを狙え！', flag: 'コーナー旗を狙え！', ace: 'エース「10」を狙え！！' };
 
+  /* ---- 小イベントのアニメ中もレバーは引ける ---- */
+  let event_ = null; // 流れているアニメ { id, pulled, timers }
+  function startEvent(id, win) {
+    if (event_) event_.timers.forEach(clearTimeout);
+    event_ = { id, pulled: false, timers: [
+      setTimeout(() => Sound.play(win ? 'confirm' : 'lose'), EVENT_RESULT_MS),
+      setTimeout(endEvent, EVENT_MS),
+    ] };
+  }
+  function endEvent() {
+    const done = event_; event_ = null;
+    if (!spin && S.applyPending(save.st, save.setting)) { persist(); hud(); restScene(); refresh(); }
+    else if (done && done.pulled && !save.st.pending) { if (!spin) hud(); restScene(); } // 途中で引いていたら練習の画面に戻す
+  }
+  const eventHud = () => (event_ ? { mode: 'event', title: S.EVENTS[event_.id].name } : {});
+
   function pullLever() {
     if (spin || locked) return;
     Sound.unlock();
@@ -186,7 +202,7 @@
     }
     const before = save.st.mode;
     const st = JSON.parse(JSON.stringify(save.st)); // 途中で閉じたらレバー前に戻る
-    const { flag, cost } = S.lever(st, save.setting, Math.random);
+    const { flag, cost } = S.lever(st, save.setting, Math.random, !!event_);
     const committed = save.st;
     save.st = st;
     save.medals -= cost;
@@ -199,8 +215,9 @@
     spin.order = navOn ? S.ORDERS[flag.order] : null;
     const extra = spin.order ? { order: spin.order, done: spin.pushed } : {};
     if (HINT[flag.type] && !flag.auto) extra.banner = HINT[flag.type];
-    if (st.event) Object.assign(extra, { mode: 'event', title: S.EVENTS[st.event.id].name });
-    hud(extra);
+    if (st.event) startEvent(st.event.id, st.event.win);
+    else if (event_) event_.pulled = true;
+    hud(Object.assign(extra, eventHud()));
     stageLever(st, flag);
     if (spin.order) spin.order.forEach((reel, i) => (stopButtons[reel].querySelector('i').textContent = i + 1));
 
@@ -220,9 +237,9 @@
       const { id, win } = st.event;
       LCD.show('event', { id, win });
       Sound.play('whistle');
-      setTimeout(() => Sound.play(win ? 'confirm' : 'lose'), EVENT_RESULT_MS);
       return;
     }
+    if (event_) return; // アニメの途中は画面を切り替えない
     if (flag.type === 'ace') { LCD.show('cutin', { title: 'エース登場！', sub: st.mode === 'at' ? '1点確定だ！' : '大チャンス！' }); Sound.play('rare'); return; }
     if (flag.type === 'flag') { LCD.show('cutin', { title: 'セットプレー！', sub: 'チャンス！' }); Sound.play('rare'); return; }
     if (st.mode === 'normal') {
@@ -358,10 +375,10 @@
         if (ev.includes('qualWin')) announce(delay, true, '予選突破！', `${sub}　決勝のPK戦へ`);
         else announce(delay, false, '予選敗退…', `${sub}　また練習だ`);
       }
-    } else if (ev.includes('eventWin') || ev.includes('eventLose')) {
-      // アニメが最後まで流れるのを待つ
-      wait = Math.max(120, EVENT_MS - (performance.now() - game.startedAt));
-      if (ev.includes('eventWin')) setTimeout(() => { hud(); restScene(); }, wait);
+    } else if (st.pending && !event_) { // アニメが終わってから止めた場合は、ここで予選へ
+      S.applyPending(st, save.setting); persist(); hud(); restScene();
+    } else if (st.pending || ev.includes('eventLose')) {
+      hud(eventHud()); // 結果はアニメの終わりに反映する
     } else if (ev.includes('regEnd')) {
       hud();
       announce(0, true, '全国大会 出場！', `1回戦の相手は ${st.rival}`);

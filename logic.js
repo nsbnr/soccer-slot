@@ -48,12 +48,12 @@
   const QUAL_ADVANCE = [0.05, 0.3, 0.6, 1];
 
   const SETTINGS = {
-    1: { reg: 218, match: 0.750 },
-    2: { reg: 210, match: 0.754 },
-    3: { reg: 201, match: 0.760 },
-    4: { reg: 191, match: 0.768 },
-    5: { reg: 183, match: 0.776 },
-    6: { reg: 172, match: 0.786 },
+    1: { reg: 260, match: 0.768 },
+    2: { reg: 240, match: 0.768 },
+    3: { reg: 217, match: 0.768 },
+    4: { reg: 192, match: 0.768 },
+    5: { reg: 168, match: 0.768 },
+    6: { reg: 146, match: 0.768 },
     // デバッグ用: 通常時の2回に1回、当たりのイベントへ。試合は5Gで得点しやすく失点なし、PKの相手は必ず外す
     D: { debug: true, entry: 0.5, matchGames: 5 },
   };
@@ -236,18 +236,32 @@
     return null;
   }
 
+  // 成功した小イベントの結果を反映して、都大会予選に入る
+  function applyPending(st, setting) {
+    if (!st.pending) return false;
+    st.pending = false;
+    st.mode = 'qual';
+    st.game = 0;
+    st.total = QUAL_GAMES;
+    st.hits = 0;
+    st.debug = !!SETTINGS[setting].debug;
+    return true;
+  }
+
   // レバーを引いたときの処理
-  function lever(st, setting, rng) {
+  // busy: 小イベントのアニメがまだ流れている。成功の結果は流れ終わってから反映する
+  function lever(st, setting, rng, busy = false) {
+    if (!busy) applyPending(st, setting);
     const flag = drawFlag(st, rng);
     const cost = st.replay ? 0 : BET;
     st.replay = false;
     if (st.mode === 'at' || st.mode === 'qual') st.game++;
     // 通常時はレバーの時点でイベントと当落を抽選する
     st.event = null;
-    if (st.mode === 'normal') {
+    if (st.mode === 'normal' && !st.pending) {
       const entry = SETTINGS[setting].entry || (ENTRY[flag.type] || 0) * entryScale(setting);
       if (entry && rng() < entry) st.event = pickEvent(true, rng);
-      else if (!SETTINGS[setting].debug && rng() < EVENT_RATE) st.event = pickEvent(false, rng);
+      else if (!busy && !SETTINGS[setting].debug && rng() < EVENT_RATE) st.event = pickEvent(false, rng);
     }
     if (st.mode === 'reg' || st.mode === 'big') st.left--;
     return { flag, cost };
@@ -263,11 +277,7 @@
     if (st.mode === 'normal') {
       if (st.event) {
         if (st.event.win) {
-          st.mode = 'qual';
-          st.game = 0;
-          st.total = QUAL_GAMES;
-          st.hits = 0;
-          st.debug = !!SETTINGS[setting].debug;
+          st.pending = true; // 予選に入るのは、アニメが終わった後（applyPending）
           events.push('eventWin', 'qualStart');
         } else events.push('eventLose');
         st.event = null;
@@ -338,7 +348,7 @@
 
   const Slot = {
     FRAMES, SLIP, BET, STRIPS, ORDERS, SETTINGS, ROUNDS, MATCH_GAMES, KICKS, REG_GAMES, BIG_GAMES,
-    EVENTS, QUAL_GAMES, QUAL_ADVANCE, qualPassRate, newState, lever, control, settle, judge, pkResult, concedeRate, opponentPkRate, entryScale,
+    EVENTS, QUAL_GAMES, QUAL_ADVANCE, qualPassRate, newState, lever, applyPending, control, settle, judge, pkResult, concedeRate, opponentPkRate, entryScale,
   };
   if (typeof module !== 'undefined') module.exports = Slot;
   else root.Slot = Slot;
