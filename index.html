@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="蹴球ドリーム">
+<meta name="theme-color" content="#0b1020">
+<title>蹴球ドリーム</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="cabinet">
+  <header>
+    <div id="lamp" aria-label="告知ランプ">全国への光</div>
+    <span class="grow"></span>
+    <button id="settingBtn">設定 1</button>
+    <button id="soundBtn">音 ON</button>
+  </header>
+
+  <section id="upper">
+    <div class="bezel"><i class="led l"></i><i class="led r"></i><canvas id="lcd" width="720" height="440" aria-label="液晶演出"></canvas></div>
+    <div id="message" role="status"></div>
+  </section>
+
+  <section id="lower">
+    <div id="reelBox"><canvas id="reels" width="720" height="330" aria-label="リール"></canvas><div class="glass"></div></div>
+
+    <div id="segs">
+      <div class="seg"><label>CREDIT</label><div class="digits"><b id="medals">1000</b></div></div>
+      <div class="seg"><label>GAME</label><div class="digits"><b id="total">0</b></div></div>
+      <button id="dataBar">
+        <span>REG <b id="regCount">0</b></span>
+        <span>BIG <b id="bigCount">0</b></span>
+        <em>DATA ▸</em>
+      </button>
+    </div>
+
+    <div id="controls">
+      <div id="leverBox">
+        <button id="lever"><span class="knob"></span></button>
+        <div class="bet"><u></u><u></u><u></u><span>BET 3</span></div>
+      </div>
+      <div id="stops">
+        <button class="stop" data-reel="0" aria-label="左" disabled><i></i></button>
+        <button class="stop" data-reel="1" aria-label="中" disabled><i></i></button>
+        <button class="stop" data-reel="2" aria-label="右" disabled><i></i></button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modal" hidden><div class="panel"><div id="modalBody"></div><button id="modalClose">閉じる</button></div></div>
+
+<script src="logic.js"></script>
+<script src="sound.js"></script>
+<script src="practice.js"></script>
+<script src="lcd.js"></script>
+<script src="app.js"></script>
+<script type="module">
+  // 3D版の練習シーン。読み込めなくても2D版で動く
+  import('./practice3d.js').catch(e => console.warn('3D練習は使えません:', e.message));
+</script>
+</body>
+</html>
